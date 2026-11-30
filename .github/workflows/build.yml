@@ -44,7 +44,8 @@ jobs:
 
   # ---------------------------------------------------------------- macOS
   macos:
-    runs-on: macos-15-intel
+    # macOS 26 (Tahoe) auf Apple Silicon: neuestes SDK/Xcode, und auval läuft nativ wie bei den Nutzern mit M-Chip
+    runs-on: macos-26
     steps:
       - uses: actions/checkout@v5
 
@@ -70,9 +71,9 @@ jobs:
             archs=$(lipo -archs "$f"); echo "$archs  $f"
             case "$archs" in *arm64*x86_64*|*x86_64*arm64*) ;; *) fail=1 ;; esac
           done
-          exit $fail
           cp README.md dist/
           ls -R dist | head -80
+          exit $fail
 
       - name: Validate Audio Units (auval)
         run: |

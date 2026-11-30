@@ -103,7 +103,7 @@ namespace tt
     template <typename EditorType>
     inline void screenshots (juce::AudioProcessor& p, const juce::File& dir, const juce::String& base, int pages)
     {
-        std::unique_ptr<juce::AudioProcessorEditor> ed (p.createEditor());
+        std::unique_ptr<juce::AudioProcessorEditor> ed (p.createEditorAndMakeActive());
         for (int page = 0; page < juce::jmax (1, pages); ++page)
         {
             if (auto* e = dynamic_cast<EditorType*> (ed.get())) e->showPage (page);

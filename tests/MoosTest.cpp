@@ -67,7 +67,7 @@ int main (int argc, char** argv)
         juce::Image a, b;
         for (int i = 0; i < 300 && ! cache->get ("moos", tmk::tex::landscapeFor ("moos"), a, b); ++i) juce::Thread::sleep (50);
     }
-    std::unique_ptr<juce::AudioProcessorEditor> ed (proc.createEditor());
+    std::unique_ptr<juce::AudioProcessorEditor> ed (proc.createEditorAndMakeActive());
     ed->setSize (1200, 780);
     juce::PNGImageFormat png;
     for (int page = 0; page < 3; ++page)
