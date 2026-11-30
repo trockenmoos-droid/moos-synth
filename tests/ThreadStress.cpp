@@ -73,7 +73,7 @@ int main (int argc, char** argv)
     const double sr = argc > 2 ? juce::String (argv[2]).getDoubleValue() : 48000.0;
     proc->setPlayConfigDetails (proc->getTotalNumInputChannels() > 0 ? 2 : 0, 2, sr, 256);
     proc->prepareToPlay (sr, 256);
-    std::unique_ptr<juce::AudioProcessorEditor> ed (proc->createEditorAndMakeActive());   // Editor offen, wie beim Benutzer
+    auto ed = tt::openEditor (*proc);   // Editor offen, wie beim Benutzer
 
     AudioLoop audio (*proc, 256);
     audio.startThread (juce::Thread::Priority::highest);

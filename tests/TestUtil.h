@@ -99,11 +99,24 @@ namespace tt
             writePng (dumpDir.getChildFile (name + "_texture.png"), a.rescaled (900, 585, juce::Graphics::highResamplingQuality));
     }
 
+    // Editor wie ein Host öffnen und schließen (JUCE 8.0.15: der Host meldet das Löschen dem Processor)
+    struct EditorCloser
+    {
+        void operator() (juce::AudioProcessorEditor* e) const
+        {
+            if (e == nullptr) return;
+            e->getAudioProcessor()->editorBeingDeleted (e);
+            delete e;
+        }
+    };
+    using EditorPtr = std::unique_ptr<juce::AudioProcessorEditor, EditorCloser>;
+    inline EditorPtr openEditor (juce::AudioProcessor& p) { return EditorPtr (p.createEditorAndMakeActive()); }
+
     // Editor-Schnappschuss (alle Seiten), Timer einmal laufen lassen, damit die Textur geladen wird
     template <typename EditorType>
     inline void screenshots (juce::AudioProcessor& p, const juce::File& dir, const juce::String& base, int pages)
     {
-        std::unique_ptr<juce::AudioProcessorEditor> ed (p.createEditorAndMakeActive());
+        auto ed = openEditor (p);
         for (int page = 0; page < juce::jmax (1, pages); ++page)
         {
             if (auto* e = dynamic_cast<EditorType*> (ed.get())) e->showPage (page);

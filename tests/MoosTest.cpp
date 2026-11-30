@@ -2,6 +2,7 @@
 #include "../plugins/moos/Source/PluginProcessor.h"
 #include "../plugins/moos/Source/PluginEditor.h"
 #include <tm/TmTextures.h>
+#include "TestUtil.h"
 #include <juce_audio_formats/juce_audio_formats.h>
 
 int main (int argc, char** argv)
@@ -67,7 +68,7 @@ int main (int argc, char** argv)
         juce::Image a, b;
         for (int i = 0; i < 300 && ! cache->get ("moos", tmk::tex::landscapeFor ("moos"), a, b); ++i) juce::Thread::sleep (50);
     }
-    std::unique_ptr<juce::AudioProcessorEditor> ed (proc.createEditorAndMakeActive());
+    auto ed = tt::openEditor (proc);
     ed->setSize (1200, 780);
     juce::PNGImageFormat png;
     for (int page = 0; page < 3; ++page)
