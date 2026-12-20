@@ -185,5 +185,12 @@ jobs:
           More info, sounds and screenshots: https://www.trockenmoos.com/plugins/
           Free, and it stays free.
           NOTES
-          gh release create "$TAG" rel/*.zip --repo "$GITHUB_REPOSITORY" \
-            --title "Salzkammergut Collection $TAG" --notes-file notes.md
+          # Release schon von Hand auf GitHub angelegt? Dann nur Dateien und Text ergänzen.
+          if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release upload "$TAG" rel/*.zip --clobber --repo "$GITHUB_REPOSITORY"
+            gh release edit "$TAG" --repo "$GITHUB_REPOSITORY" \
+              --title "Salzkammergut Collection $TAG" --notes-file notes.md
+          else
+            gh release create "$TAG" rel/*.zip --repo "$GITHUB_REPOSITORY" \
+              --title "Salzkammergut Collection $TAG" --notes-file notes.md
+          fi
