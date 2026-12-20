@@ -140,3 +140,50 @@ jobs:
         with:
           name: trockenmoos-plugins-Linux
           path: trockenmoos-plugins-Linux.zip
+
+  # ---------------------------------------------------------------- Release
+  # Ein Tag wie v2026.12.21 baut alles und legt die drei ZIPs als GitHub-Release ab.
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [windows, macos, linux]
+    runs-on: ubuntu-22.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v5
+        with:
+          path: art
+
+      - name: Pack release files
+        run: |
+          mkdir -p rel
+          (cd art/trockenmoos-plugins-VST3-Windows && mkdir -p ../win/VST3 && cp -R . ../win/VST3/)
+          (cd art/trockenmoos-plugins-Standalone-Windows && mkdir -p ../win/Standalone && cp -R . ../win/Standalone/)
+          (cd art/win && zip -qry ../../rel/trockenmoos-plugins-Windows.zip .)
+          cp art/trockenmoos-plugins-macOS/trockenmoos-plugins-macOS.zip rel/
+          cp art/trockenmoos-plugins-Linux/trockenmoos-plugins-Linux.zip rel/
+          ls -la rel
+
+      - name: Publish release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          cat > notes.md <<'NOTES'
+          **Salzkammergut Collection** – 14 free synths and effects by trockenmoos audio.
+
+          | Download | Contents |
+          |---|---|
+          | `trockenmoos-plugins-Windows.zip` | VST3 + Standalone (.exe) |
+          | `trockenmoos-plugins-macOS.zip` | VST3 + AU (Logic/GarageBand) + Standalone, Universal (Apple Silicon + Intel) |
+          | `trockenmoos-plugins-Linux.zip` | VST3 + Standalone |
+
+          **macOS:** not notarized by Apple. Allow once via System Settings → Privacy & Security → Open Anyway, or run
+          `xattr -cr ~/Library/Audio/Plug-Ins/VST3/*.vst3 ~/Library/Audio/Plug-Ins/Components/*.component`.
+          Logic/GarageBand load only the AU (.component).
+
+          More info, sounds and screenshots: https://www.trockenmoos.com/plugins/
+          Free, and it stays free.
+          NOTES
+          gh release create "$TAG" rel/*.zip --repo "$GITHUB_REPOSITORY" \
+            --title "Salzkammergut Collection $TAG" --notes-file notes.md
