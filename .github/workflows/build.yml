@@ -71,7 +71,7 @@ jobs:
             archs=$(lipo -archs "$f"); echo "$archs  $f"
             case "$archs" in *arm64*x86_64*|*x86_64*arm64*) ;; *) fail=1 ;; esac
           done
-          cp README.md dist/
+          cp README.md LICENSE dist/
           ls -R dist | head -80
           exit $fail
 
@@ -129,7 +129,7 @@ jobs:
           mkdir -p dist/VST3 dist/Standalone
           find build/plugins -path '*_artefacts/Release/VST3/*.vst3' -maxdepth 5 -type d -prune -exec cp -R {} dist/VST3/ \;
           find build/plugins -path '*_artefacts/Release/Standalone/*' -maxdepth 5 -type f -perm -u+x -exec cp {} dist/Standalone/ \;
-          cp README.md dist/
+          cp README.md LICENSE dist/
           ls -R dist | head -60
 
       - name: Pack (keeps file permissions)
