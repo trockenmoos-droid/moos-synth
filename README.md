@@ -1,6 +1,6 @@
 # trockenmoos audio – Plugins aus dem Salzkammergut
 
-Freie Synths und Effekte (VST3, Windows), benannt nach Orten und Geschichten aus dem Salzkammergut.
+Freie Synths und Effekte (VST3 für Windows, macOS und Linux, AU für macOS), benannt nach Orten und Geschichten aus dem Salzkammergut.
 C++ / JUCE 8. Von trockenmoos.
 
 | Plugin | Art | Kurz |
@@ -130,11 +130,6 @@ Offline-Tests (Stabilität, Presets, Hörproben, Screenshots): `-DTM_BUILD_TESTS
 - `common/tm/` – gemeinsame Basis: Prozessor mit Presets, Editor-Gerüst, Look & Feel, Landschafts-Texturen, FDN-Hall
 - `plugins/<name>/Source/` – je Plugin Prozessor und Editor
 - `tests/` – Offline-Tests
-
-## Lizenz
-Die Plugins sind und bleiben gratis (keine Bezahlversion, keine Spenden-Einnahmen).
-Gebaut mit JUCE 8 unter der kostenlosen Starter-Lizenz (laut JUCE-EULA bis 20.000 USD Jahresumsatz/Förderung,
-ohne Pflicht zu offenem Quellcode oder Logo) – vor Veröffentlichung in der aktuellen EULA auf juce.com prüfen.
 
 ## Downloads & Installation (Windows, macOS, Linux)
 Jeder Push baut automatisch drei Pakete (GitHub Actions → Artifacts):

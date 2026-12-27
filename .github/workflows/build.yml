@@ -172,6 +172,16 @@ jobs:
           cat > notes.md <<'NOTES'
           **Salzkammergut Collection** – 14 free synths and effects by trockenmoos audio.
 
+          **Bug-fix release.** Factory presets sound the same as before.
+
+          - **MOOS 0.3.1** – arpeggiator: no more hanging notes when switched on while keys are held, stops on All Notes Off; no clicks when automating reverb mix, delay mix or oscillator level
+          - **HALLSTATT 0.2.1** – no clicks when turning size, predelay or width
+          - **5 FINGERS 0.2.1** – no clicks when turning time, level, pan or grain; label of finger 5 fully visible
+          - **LANDFRIEDALM 0.2.1** – pitch bend now works for zither and hammered dulcimer
+          - **RÖMER 0.2.1, SANKT WOLFGANG 0.2.1** – no more hanging notes when the signal or the bell ringing is switched on while keys are held
+          - **GOISERER PASCHER 0.2.1** – clapping and stomping follow the transport of the DAW; the first downbeat is stomped too
+          - **TUSCHE 0.3.1** – pitch bend and sustain pedal (key and step modes), faster loading
+
           | Download | Contents |
           |---|---|
           | `trockenmoos-plugins-Windows.zip` | VST3 + Standalone (.exe) |
@@ -183,7 +193,7 @@ jobs:
           Logic/GarageBand load only the AU (.component).
 
           More info, sounds and screenshots: https://www.trockenmoos.com/plugins/
-          Free, and it stays free.
+          Free. Licence: AGPLv3.
           NOTES
           # Release schon von Hand auf GitHub angelegt? Dann nur Dateien und Text ergänzen.
           if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
