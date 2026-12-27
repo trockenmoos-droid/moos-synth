@@ -75,7 +75,7 @@ private:
     int lastRoom = -1;
     float lastColour = -999.0f;
     juce::AudioBuffer<float> wet, fdnIn, fdnOut;
-    juce::SmoothedValue<float> mixSm, spiegelSm;
+    juce::SmoothedValue<float> mixSm, spiegelSm, preSm, erSm, earlySm, duckSm;
     // Spiegelung: der Hall wird in Stücken rückwärts gelesen (wie das Spiegelbild im See)
     std::vector<float> mirror[2];
     int mirrorW = 0;

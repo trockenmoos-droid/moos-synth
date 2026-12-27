@@ -28,14 +28,17 @@ struct KsString
 {
     std::vector<float> buf;
     int w = 0;
-    float delay = 100.0f, loss = 0.99f, lpCoef = 0.5f, lpState = 0.0f, ap = 0.0f;
+    float delay = 100.0f, baseDelay = 100.0f, loss = 0.99f, lpCoef = 0.5f, lpState = 0.0f, ap = 0.0f;
     void prepare (double sr) { buf.assign ((size_t) (sr / 20.0) + 4, 0.0f); w = 0; lpState = 0.0f; }
     void tune (double freq, double sr, float decaySec, float bright)
     {
         delay = (float) juce::jlimit (2.0, (double) buf.size() - 3.0, sr / freq - 0.5);
+        baseDelay = delay;
         loss = (float) std::pow (10.0, -3.0 / (freq * juce::jmax (0.05f, decaySec)));
         lpCoef = 0.05f + 0.6f * (1.0f - bright);     // Saitenhelligkeit
     }
+    // Pitchbend: Saitenlänge für die gewünschte Tonhöhe (ratio 1 = ungebogen)
+    float bentDelay (float ratio) const { return ratio == 1.0f ? baseDelay : juce::jlimit (2.0f, (float) buf.size() - 3.0f, (baseDelay + 0.5f) / ratio - 0.5f); }
     void excite (const float* src, int n)
     {
         for (int i = 0; i < n && i < (int) buf.size(); ++i) buf[(size_t) ((w - (int) delay + i + (int) buf.size() * 4) % (int) buf.size())] += src[i];
@@ -77,7 +80,7 @@ private:
     std::vector<float> scratch;
     tmk::dsp::Svf body[3];
     float releaseGain = 1.0f, releaseCoef = 1.0f;
-    bool releasing = false;
+    bool releasing = false, bendFresh = true;
     int silentCount = 0;
 
     // Kuhglocke

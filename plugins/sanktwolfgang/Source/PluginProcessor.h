@@ -102,6 +102,7 @@ private:
 
     // Geläut
     void ringMidi (const juce::MidiBuffer& in, juce::MidiBuffer& out, int n);
+    std::vector<int> directKeys;            // ohne Geläut direkt gespielte Tasten
     std::vector<int> bells;                 // gehaltene Töne, hoch -> tief
     int row[wolfgang::maxBells] {};
     int rowPos = 0, rowCount = 0;

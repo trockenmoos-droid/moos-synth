@@ -1,5 +1,6 @@
 #include "PluginProcessor.h"
 #include "PluginEditor.h"
+#include <future>
 #include <deque>
 #include "TuscheAssets.h"
 
@@ -258,6 +259,14 @@ std::unique_ptr<TuscheProcessor::Source> TuscheProcessor::makeBuiltIn (int which
     return s;
 }
 
+// alle vier gleichzeitig rechnen – das verkürzt das Laden der ersten Instanz
+TuscheProcessor::BuiltIns::BuiltIns()
+{
+    std::future<std::unique_ptr<Source>> jobs[4];
+    for (int i = 0; i < 4; ++i) jobs[i] = std::async (std::launch::async, [i] { return makeBuiltIn (i); });
+    for (int i = 0; i < 4; ++i) src[i] = jobs[i].get();
+}
+
 //==============================================================================
 TuscheProcessor::TuscheProcessor()
     : tmk::Processor (BusesProperties().withOutput ("Output", juce::AudioChannelSet::stereo(), true),
@@ -274,7 +283,6 @@ TuscheProcessor::TuscheProcessor()
         for (int k = 0; k < numChopParams; ++k) chopP[c][k] = get (cid (c, chopParams[k]));
         chopOn[c] = get (cid (c, "an"));
     }
-    for (int i = 0; i < 4; ++i) builtIn[i] = makeBuiltIn (i);
     {
         const char* d[] = { TuscheAssets::blatt1_jpg, TuscheAssets::blatt2_jpg, TuscheAssets::blatt3_jpg, TuscheAssets::blatt4_jpg, TuscheAssets::blatt5_jpg };
         const int   z[] = { TuscheAssets::blatt1_jpgSize, TuscheAssets::blatt2_jpgSize, TuscheAssets::blatt3_jpgSize, TuscheAssets::blatt4_jpgSize, TuscheAssets::blatt5_jpgSize };
@@ -282,7 +290,7 @@ TuscheProcessor::TuscheProcessor()
             sheets[i] = analyseSheet (juce::ImageFileFormat::loadFrom (d[i], (size_t) z[i]), "Blatt " + juce::String (i + 1));
     }
     formats.registerBasicFormats();
-    heldNotes.reserve (128);
+    heldNotes.reserve (128); pedalNotes.reserve (128);
 }
 
 bool TuscheProcessor::isBusesLayoutSupported (const BusesLayout& l) const
@@ -295,6 +303,7 @@ void TuscheProcessor::prepareToPlay (double sampleRate, int samplesPerBlock)
     sr = sampleRate;
     for (auto& v : voices) { v = Voice(); v.env.setSampleRate (sr); }
     for (auto& g : grains) g.active = false;
+    pedalNotes.clear(); pedal = false; bendNow = bendTarget;
     keysHeld = 0; heldNotes.clear(); freeBeat = 0.0; lastStepIndex = -1;
     for (int c = 0; c < 2; ++c) { lp[c].reset(); hp[c].reset(); }
     reverb.prepare (sr);
@@ -315,7 +324,7 @@ const TuscheProcessor::Source* TuscheProcessor::currentSource() const
 {
     const int q = (int) quelle->load();
     if (q == 4) if (auto* u = userSrc.load()) return u;
-    return builtIn[juce::jlimit (0, 3, q == 4 ? 0 : q)].get();
+    return builtIn->src[juce::jlimit (0, 3, q == 4 ? 0 : q)].get();
 }
 
 void TuscheProcessor::setUserSource (std::unique_ptr<Source> s)
@@ -531,6 +540,23 @@ void TuscheProcessor::noteOff (int note)
         }
 }
 
+void TuscheProcessor::keyUp (int note)
+{
+    // „Halten“ hält ohnehin; in „Tasten“ und „Schritt“ bleibt die Note mit Pedal liegen
+    if (pedal && (int) modus->load() != 0)
+    {
+        if (std::find (pedalNotes.begin(), pedalNotes.end(), note) == pedalNotes.end()) pedalNotes.push_back (note);
+    }
+    else noteOff (note);
+}
+
+void TuscheProcessor::pedalUp()
+{
+    pedal = false;
+    for (int note : pedalNotes) noteOff (note);
+    pedalNotes.clear();
+}
+
 void TuscheProcessor::spawnGrain (int vi, const Source& src, double interval)
 {
     int slot = -1;
@@ -641,8 +667,20 @@ void TuscheProcessor::process (juce::AudioBuffer<float>& buffer, juce::MidiBuffe
         for (; mit != midi.cend() && (*mit).samplePosition <= i; ++mit)
         {
             const auto m = (*mit).getMessage();
-            if (m.isNoteOn()) noteOn (m.getNoteNumber(), m.getFloatVelocity());
-            else if (m.isNoteOff()) noteOff (m.getNoteNumber());
+            if (m.isNoteOn())
+            {
+                // dieselbe Taste liegt noch auf dem Pedal: alten Ton zuerst beenden
+                if (auto it = std::find (pedalNotes.begin(), pedalNotes.end(), m.getNoteNumber()); it != pedalNotes.end())
+                {
+                    pedalNotes.erase (it);
+                    noteOff (m.getNoteNumber());
+                }
+                noteOn (m.getNoteNumber(), m.getFloatVelocity());
+            }
+            else if (m.isNoteOff()) keyUp (m.getNoteNumber());
+            else if (m.isPitchWheel()) bendTarget = std::pow (2.0, (m.getPitchWheelValue() - 8192) / 8192.0 * 2.0 / 12.0);
+            else if (m.isSustainPedalOn()) pedal = true;
+            else if (m.isSustainPedalOff()) pedalUp();
             else if (m.isController() && m.getControllerNumber() == 1)
             {
                 // Modrad: Pinsel wieder eintauchen – klingende Noten werden wieder nass
@@ -652,9 +690,11 @@ void TuscheProcessor::process (juce::AudioBuffer<float>& buffer, juce::MidiBuffe
             else if (m.isAllNotesOff() || m.isAllSoundOff())
             {
                 for (auto& v : voices) { v.env.noteOff(); v.keyDown = false; }
-                heldNotes.clear(); keysHeld = 0;
+                heldNotes.clear(); pedalNotes.clear(); keysHeld = 0;
             }
         }
+        if (bendNow != bendTarget)       // Pitchbend gleitet (~5 ms)
+            bendNow = std::abs (bendTarget - bendNow) < 1.0e-6 ? bendTarget : bendNow + (bendTarget - bendNow) * juce::jmin (1.0, 200.0 / sr);
         const double beat = playing ? ppq + i * bps : freeBeat + i * bps;
 
         // Schritt-Sequenzer (Stimme 0)
@@ -746,7 +786,7 @@ void TuscheProcessor::process (juce::AudioBuffer<float>& buffer, juce::MidiBuffe
             if (g.lpA < 1.0f) { g.lpL += g.lpA * (xl - g.lpL); g.lpR += g.lpA * (xr - g.lpR); xl = g.lpL; xr = g.lpR; }
             dl += xl; dr += xr;
             sl += xl * g.send; srr += xr * g.send;
-            g.pos += g.step;
+            g.pos += g.step * bendNow;
             g.step *= g.sag;
             if (++g.age >= g.len) g.active = false;
         }

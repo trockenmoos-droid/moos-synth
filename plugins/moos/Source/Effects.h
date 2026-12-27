@@ -55,6 +55,8 @@ public:
         w = 0; lpL = lpR = 0.0f;
         timeSm.reset (sr, 0.25);
         timeSm.setCurrentAndTargetValue ((float) (0.375 * sr));
+        mixSm.reset (sr, 0.03);
+        snapMix = true;
     }
 
     void process (juce::AudioBuffer<float>& buf, int start, int n, float timeMs, float fb, float mix)
@@ -63,6 +65,8 @@ public:
         auto* L = buf.getWritePointer (0, start);
         auto* R = buf.getNumChannels() > 1 ? buf.getWritePointer (1, start) : L;
         const float damp = 0.35f;
+        if (snapMix) { mixSm.setCurrentAndTargetValue (mix); snapMix = false; }
+        mixSm.setTargetValue (mix);
 
         for (int i = 0; i < n; ++i)
         {
@@ -76,8 +80,9 @@ public:
             bufR[(size_t) w] = fb * lpL;
             if (++w >= size) w = 0;
 
-            L[i] += mix * rl;
-            if (R != L) R[i] += mix * rr;
+            const float m = mixSm.getNextValue();
+            L[i] += m * rl;
+            if (R != L) R[i] += m * rr;
         }
     }
 
@@ -86,7 +91,8 @@ private:
     int size = 0, w = 0;
     double sr = 44100.0;
     float lpL = 0, lpR = 0;
-    juce::SmoothedValue<float> timeSm;
+    juce::SmoothedValue<float> timeSm, mixSm;
+    bool snapMix = true;
 
     float read (const std::vector<float>& b, float delay) const noexcept
     {
@@ -151,6 +157,8 @@ public:
         for (auto& p : shifters) p.reset();
         lp[0] = lp[1] = hp[0] = hp[1] = 0.0f;
         silentFor = 0; dryOut = 1.0f; sRate = sampleRate;
+        mixSm.reset (sampleRate, 0.03);
+        snapMix = true;
         juce::ignoreUnused (maxBlock);
     }
 
@@ -163,6 +171,9 @@ public:
         rp.dryLevel = 0.0f;
         rp.width    = 1.0f;
         reverb.setParameters (rp);
+
+        if (snapMix) { mixSm.setCurrentAndTargetValue (mix); snapMix = false; }
+        mixSm.setTargetValue (mix);
 
         for (int off = 0; off < n; off += chunk)
         {
@@ -197,12 +208,13 @@ public:
                 if (m < chunk) juce::FloatVectorOperations::clear (f + m, chunk - m);
             }
 
+            for (int i = 0; i < m; ++i) mixCurve[i] = mixSm.getNextValue();
             for (int ch = 0; ch < buf.getNumChannels(); ++ch)
             {
                 auto* d = buf.getWritePointer (ch, start + off);
                 const auto* w = wet.getReadPointer (juce::jmin (ch, 1));
                 for (int i = 0; i < m; ++i)
-                    d[i] = d[i] * (1.0f - 0.5f * mix) + w[i] * mix * 3.0f;
+                    d[i] = d[i] * (1.0f - 0.5f * mixCurve[i]) + w[i] * mixCurve[i] * 3.0f;
             }
         }
     }
@@ -216,4 +228,7 @@ private:
     int silentFor = 0;
     float dryOut = 1.0f;
     double sRate = 48000.0;
+    juce::SmoothedValue<float> mixSm;
+    float mixCurve[chunk] {};
+    bool snapMix = true;
 };

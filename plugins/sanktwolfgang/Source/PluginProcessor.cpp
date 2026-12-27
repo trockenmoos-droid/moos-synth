@@ -212,7 +212,7 @@ WolfgangProcessor::WolfgangProcessor()
     orgel = get ("orgel"); chiff = get ("chiff"); wind = get ("wind"); tremulant = get ("tremulant");
     oAttack = get ("oAttack"); oRelease = get ("oRelease"); hall = get ("hall"); hallZeit = get ("hallZeit"); volume = get ("volume");
     gelaeut = get ("gelaeut"); schlag = get ("schlag");
-    bells.reserve (128); pendingOff.reserve (64);
+    directKeys.reserve (128); bells.reserve (128); pendingOff.reserve (64);
 }
 
 bool WolfgangProcessor::isBusesLayoutSupported (const BusesLayout& l) const
@@ -231,6 +231,7 @@ void WolfgangProcessor::prepareToPlay (double sampleRate, int samplesPerBlock)
     wet.setSize (2, juce::jmax (samplesPerBlock, maxChunk));
     gainSm.reset (sampleRate, 0.05);
     gainSm.setCurrentAndTargetValue (juce::Decibels::decibelsToGain (volume->load(), -48.0f));
+    directKeys.clear();
     bells.clear(); pendingOff.clear(); rowPos = rowCount = 0; untilStrike = 0.0; gap = false;
     ringBuf.ensureSize (4096);
 }
@@ -325,6 +326,19 @@ void WolfgangProcessor::process (juce::AudioBuffer<float>& buffer, juce::MidiBuf
     if ((int) gelaeut->load() > 0)
     {
         ringBuf.clear();
+        // Geläut eingeschaltet, während Tasten liegen: Töne beenden, das Geläut übernimmt die Tasten
+        if (! directKeys.empty())
+        {
+            for (int k : directKeys)
+            {
+                ringBuf.addEvent (juce::MidiMessage::noteOff (1, k), 0);
+                if ((int) bells.size() < wolfgang::maxBells) bells.push_back (k);
+            }
+            directKeys.clear();
+            std::sort (bells.begin(), bells.end(), std::greater<int>());
+            for (int k = 0; k < wolfgang::maxBells; ++k) row[k] = k;
+            rowPos = 0; rowCount = 0; gap = false; untilStrike = 0.0;
+        }
         ringMidi (midi, ringBuf, n);
         voices.process (L, R, n, ringBuf);
     }
@@ -334,6 +348,14 @@ void WolfgangProcessor::process (juce::AudioBuffer<float>& buffer, juce::MidiBuf
         {
             for (auto& p : pendingOff) midi.addEvent (juce::MidiMessage::noteOff (1, p.note), 0);
             pendingOff.clear(); bells.clear(); ringBell = -1; ringCount = 0;
+        }
+        for (const auto meta : midi)                          // mitzählen, welche Tasten direkt gespielt werden
+        {
+            const auto m = meta.getMessage();
+            if (m.isNoteOn() || m.isNoteOff())
+                directKeys.erase (std::remove (directKeys.begin(), directKeys.end(), m.getNoteNumber()), directKeys.end());
+            if (m.isNoteOn()) directKeys.push_back (m.getNoteNumber());
+            if (m.isAllNotesOff() || m.isAllSoundOff()) directKeys.clear();
         }
         voices.process (L, R, n, midi);
     }

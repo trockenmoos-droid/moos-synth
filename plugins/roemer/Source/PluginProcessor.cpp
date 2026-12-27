@@ -53,7 +53,7 @@ RoemerProcessor::RoemerProcessor()
     cornu = get ("cornu"); hell = get ("hell"); anblasen = get ("anblasen"); attack = get ("attack"); release = get ("release");
     raum = get ("raum"); hall = get ("hall"); volume = get ("volume");
     signal = get ("signal"); signalTakt = get ("signalTakt");
-    heldKeys.reserve (128);
+    heldKeys.reserve (128); directKeys.reserve (128);
 }
 
 bool RoemerProcessor::isBusesLayoutSupported (const BusesLayout& l) const
@@ -74,6 +74,7 @@ void RoemerProcessor::prepareToPlay (double sampleRate, int samplesPerBlock)
     press = pressTarget = 0.0f; act = 0.0f;
     gainSm.reset (sampleRate, 0.05);
     gainSm.setCurrentAndTargetValue (juce::Decibels::decibelsToGain (volume->load(), -48.0f));
+    directKeys.clear(); lastSigMode = 0;
     heldKeys.clear(); sigStep = 0; sigNote = -1; sigOffLeft = 0; untilSig = 0.0;
     sigBuf.ensureSize (4096);
 }
@@ -151,13 +152,29 @@ void RoemerProcessor::signalMidi (const juce::MidiBuffer& in, int n)
     sigBuf.clear();
     const double step = roemer::signalBeats ((int) signalTakt->load()) * 60.0 / readBpm() * rp.sr;
     auto stopSig = [&] (int at) { if (sigNote >= 0) { sigBuf.addEvent (juce::MidiMessage::noteOff (1, sigNote), at); sigNote = -1; } };
+    // Signal eingeschaltet, während Tasten liegen: Töne beenden, das Signal übernimmt die Tasten
+    if (mode != 0 && lastSigMode == 0 && ! directKeys.empty())
+    {
+        for (int k : directKeys) sigBuf.addEvent (juce::MidiMessage::noteOff (1, k), 0);
+        heldKeys = directKeys; directKeys.clear();
+        untilSig = 0.0; sigStep = 0;
+    }
+    lastSigMode = mode;
+    auto forgetDirect = [this] (int k) { directKeys.erase (std::remove (directKeys.begin(), directKeys.end(), k), directKeys.end()); };
     auto it = in.cbegin();
     for (int i = 0; i < n; ++i)
     {
         for (; it != in.cend() && (*it).samplePosition <= i; ++it)
         {
             const auto m = (*it).getMessage();
-            if (mode == 0) { sigBuf.addEvent (m, i); continue; }
+            if (mode == 0)
+            {
+                if (m.isNoteOn())       { forgetDirect (m.getNoteNumber()); directKeys.push_back (m.getNoteNumber()); }
+                else if (m.isNoteOff()) forgetDirect (m.getNoteNumber());
+                else if (m.isAllNotesOff() || m.isAllSoundOff()) directKeys.clear();
+                sigBuf.addEvent (m, i);
+                continue;
+            }
             if (m.isNoteOn())
             {
                 const bool first = heldKeys.empty();

@@ -100,6 +100,13 @@ void FingersProcessor::prepareToPlay (double sampleRate, int)
     baseSm.setCurrentAndTargetValue ((float) juce::jlimit (10.0, sr * 4.5, ms * 0.001 * sr));
     mixSm.reset (sr, 0.05);
     mixSm.setCurrentAndTargetValue (mix->load());
+    for (int f = 0; f < numFingers; ++f)
+    {
+        zeitSm[f].reset (sr, 0.3);   zeitSm[f].setCurrentAndTargetValue (zeit[f]->load());
+        pegelSm[f].reset (sr, 0.03); pegelSm[f].setCurrentAndTargetValue (pegel[f]->load());
+        panSm[f].reset (sr, 0.03);   panSm[f].setCurrentAndTargetValue (pan[f]->load());
+        kornSm[f].reset (sr, 0.03);  kornSm[f].setCurrentAndTargetValue (korn[f]->load());
+    }
 }
 
 float FingersProcessor::readCh (int ch, double delay) const noexcept
@@ -145,7 +152,11 @@ void FingersProcessor::process (juce::AudioBuffer<float>& buffer, juce::MidiBuff
     const float holdStep = 1.0f / (float) (0.03 * sr);
 
     float z[numFingers], lvl[numFingers], pn[numFingers], kn[numFingers];
-    for (int f = 0; f < numFingers; ++f) { z[f] = zeit[f]->load(); lvl[f] = pegel[f]->load(); pn[f] = pan[f]->load(); kn[f] = korn[f]->load(); }
+    for (int f = 0; f < numFingers; ++f) 
+    {
+        zeitSm[f].setTargetValue (zeit[f]->load()); pegelSm[f].setTargetValue (pegel[f]->load());
+        panSm[f].setTargetValue (pan[f]->load());   kornSm[f].setTargetValue (korn[f]->load());
+    }
 
     float peak[numFingers] {};
     auto* L = buffer.getWritePointer (0);
@@ -158,6 +169,9 @@ void FingersProcessor::process (juce::AudioBuffer<float>& buffer, juce::MidiBuff
 
         for (int f = 0; f < numFingers; ++f)
         {
+            // Regler gleiten – Sprünge der Laufzeit würden knacken
+            z[f] = zeitSm[f].getNextValue(); lvl[f] = pegelSm[f].getNextValue();
+            pn[f] = panSm[f].getNextValue(); kn[f] = kornSm[f].getNextValue();
             const double D = juce::jlimit (4.0, bufLimit, (double) (z[f] * base));
             auto& st = fingerState[f];
 

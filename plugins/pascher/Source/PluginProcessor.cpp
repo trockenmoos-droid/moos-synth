@@ -1,6 +1,7 @@
 #include "PluginProcessor.h"
 #include "PluginEditor.h"
 #include <deque>
+#include <limits>
 
 using namespace pascher;
 
@@ -105,7 +106,7 @@ void PascherProcessor::prepareToPlay (double sampleRate, int samplesPerBlock)
     freePpq = 0.0; lastStep = -1; gateGain = 1.0f;
     for (auto& c : claps) c.active = false;
     for (auto& s : stomps) s.active = false;
-    lastBeat = -1;
+    lastBeat = -1; wasPlaying = false;
     reverb.prepare (sr);
     clapBuf.setSize (2, juce::jmax (samplesPerBlock, maxChunk));
     wet.setSize (2, juce::jmax (samplesPerBlock, maxChunk));
@@ -161,14 +162,19 @@ void PascherProcessor::process (juce::AudioBuffer<float>& buffer, juce::MidiBuff
 
     // Position im Takt: DAW-Transport, sonst frei im DAW-Tempo
     double bpm = 120.0, ppq = freePpq;
-    bool playing = false;
+    bool playing = false, hasTransport = false;
     if (auto* ph = getPlayHead())
         if (auto pos = ph->getPosition())
         {
             if (auto b = pos->getBpm()) bpm = *b;
+            hasTransport = true;
             if (pos->getIsPlaying() && pos->getPpqPosition().hasValue()) { ppq = *pos->getPpqPosition(); playing = true; }
         }
     const double beatsPerSample = bpm / 60.0 / sr;
+    // Klatschen und Stampfen folgen Start/Stopp der DAW; ohne Transport (Standalone) laufen sie frei
+    const bool running = playing || ! hasTransport || wrapperType == wrapperType_Standalone;
+    if (playing && ! wasPlaying) { lastStep = -1; lastBeat = std::numeric_limits<long long>::max(); }   // die Eins nach dem Start nicht verschlucken
+    wasPlaying = playing;
     if (playing) ppq += chunkOffset * beatsPerSample;     // bei aufgeteilten DAW-Blöcken weiterzählen
     const double stepLen = rateBeats ((int) rate->load());
     const int len = juce::jlimit (2, numSteps, (int) std::round (laenge->load()));
@@ -202,8 +208,8 @@ void PascherProcessor::process (juce::AudioBuffer<float>& buffer, juce::MidiBuff
         {
             lastStep = step;
             // Schmuggel: ab und zu fällt ein Schlag weg oder ein Geisterschlag kommt dazu
-            bool clap = clapOn[step];
-            if (smug > 0.0f && rng.nextFloat() < smug * 0.35f) clap = ! clap;
+            bool clap = running && clapOn[step];
+            if (running && smug > 0.0f && rng.nextFloat() < smug * 0.35f) clap = ! clap;
             if (clap && clapLevel > 0.0f) triggerClaps (i, (step % 3 == 0 ? 1.0f : 0.75f) * (clap == clapOn[step] ? 1.0f : 0.5f));
             if (stompMode == 3 && clap && stompLevel > 0.0f && step % 2 == 0) triggerStomp (i, 0.8f);
         }
@@ -215,7 +221,7 @@ void PascherProcessor::process (juce::AudioBuffer<float>& buffer, juce::MidiBuff
             lastBeat = beat;
             const int inBar = (int) (((beat % 4) + 4) % 4);
             const bool hit = stompMode == 0 || (stompMode == 1 && inBar % 2 == 0) || (stompMode == 2 && inBar == 0);
-            if (! first && hit && stompLevel > 0.0f && stompMode != 3) triggerStomp (i, inBar == 0 ? 1.0f : 0.8f);
+            if (running && ! first && hit && stompLevel > 0.0f && stompMode != 3) triggerStomp (i, inBar == 0 ? 1.0f : 0.8f);
         }
         const float target = gateOn[step] ? 1.0f : 1.0f - depth;
         gateGain = target + smooth * (gateGain - target);

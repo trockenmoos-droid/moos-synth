@@ -85,6 +85,10 @@ void HallstattProcessor::prepareToPlay (double sampleRate, int samplesPerBlock)
     mixSm.setCurrentAndTargetValue (mix->load());
     spiegelSm.reset (sr, 0.05);
     spiegelSm.setCurrentAndTargetValue (spiegel->load());
+    preSm.reset (sr, 0.25);   preSm.setCurrentAndTargetValue (predelay->load() * 0.001f * (float) sr);
+    erSm.reset (sr, 0.25);    erSm.setCurrentAndTargetValue ((0.5f + size->load()) * 0.001f * (float) sr);
+    earlySm.reset (sr, 0.05); earlySm.setCurrentAndTargetValue (freeze->load() > 0.5f ? 0.0f : early->load() * 0.9f);
+    duckSm.reset (sr, 0.05);  duckSm.setCurrentAndTargetValue (duck->load());
     for (auto& m : mirror) m.assign ((size_t) (sr * 3.2) + 8, 0.0f);
     mirrorW = 0; mirrorPhase = 0.0;
 }
@@ -125,13 +129,14 @@ void HallstattProcessor::process (juce::AudioBuffer<float>& buffer, juce::MidiBu
     fdn.update (s);
 
     const int   preSize  = (int) pre[0].size();
-    const float preSamps = predelay->load() * 0.001f * (float) sr;
-    const float erScale  = (0.5f + sz) * 0.001f * (float) sr;
-    const float erGain   = frz ? 0.0f : early->load() * 0.9f;
+    // Laufzeiten und Pegel gleiten – Sprünge würden beim Drehen knacken
+    preSm.setTargetValue (predelay->load() * 0.001f * (float) sr);
+    erSm.setTargetValue ((0.5f + sz) * 0.001f * (float) sr);
+    earlySm.setTargetValue (frz ? 0.0f : early->load() * 0.9f);
+    duckSm.setTargetValue (duck->load());
     const float aEr  = (float) std::exp (-juce::MathConstants<double>::twoPi * rm.erLowpass / sr);
     const float aHp  = (float) std::exp (-juce::MathConstants<double>::twoPi * lowcut->load() / sr);
     const float aLp  = (float) std::exp (-juce::MathConstants<double>::twoPi * juce::jmin ((double) highcut->load(), 0.45 * sr) / sr);
-    const float duckAmt = duck->load();
     const float atk = (float) std::exp (-1.0 / (0.005 * sr)), rel = (float) std::exp (-1.0 / (0.25 * sr));
 
     auto readPre = [&] (int ch, float delay)
@@ -157,6 +162,7 @@ void HallstattProcessor::process (juce::AudioBuffer<float>& buffer, juce::MidiBu
         pre[1][(size_t) preW] = inR[i];
         inPeak = juce::jmax (inPeak, std::abs (inL[i]), std::abs (inR[i]));
 
+        const float preSamps = preSm.getNextValue(), erScale = erSm.getNextValue(), erGain = earlySm.getNextValue();
         fl[i] = readPre (0, preSamps + 1.0f);
         fr[i] = readPre (1, preSamps + 1.0f);
 
@@ -233,7 +239,7 @@ void HallstattProcessor::process (juce::AudioBuffer<float>& buffer, juce::MidiBu
 
         const float lvl = juce::jmax (std::abs (inL[i]), std::abs (inR[i]));
         duckEnv = lvl > duckEnv ? lvl + atk * (duckEnv - lvl) : lvl + rel * (duckEnv - lvl);
-        const float duckGain = 1.0f - duckAmt * juce::jmin (1.0f, duckEnv * 4.0f);
+        const float duckGain = 1.0f - duckSm.getNextValue() * juce::jmin (1.0f, duckEnv * 4.0f);
 
         const float m = mixSm.getNextValue();
         const float dryG = m < 0.5f ? 1.0f : 2.0f * (1.0f - m);

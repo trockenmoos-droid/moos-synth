@@ -24,7 +24,7 @@ void AlmVoice::start (bool)
     inst = p.instrument;
     const double f = hz (note);
     const float vel = 0.3f + 0.7f * velocity;
-    releaseGain = 1.0f; releasing = false; silentCount = 0;
+    releaseGain = 1.0f; releasing = false; silentCount = 0; bendFresh = true;
 
     // Holzkörper der Zither / des Hackbretts
     const double bodyF[3] = { 190.0, 430.0, 960.0 };
@@ -183,8 +183,19 @@ void AlmVoice::render (float* L, float* R, int n, const tmk::PlayContext& ctx)
     else
     {
         const int strings = inst == hackbrett ? 2 : 1;
+        // Pitchbend: die Saitenlänge gleitet über den Abschnitt zum neuen Wert
+        const float bendRatio = ctx.bend == 0.0f ? 1.0f : std::pow (2.0f, ctx.bend / 12.0f);
+        float bendStep[2] {}, bendTo[2] {};
+        for (int s = 0; s < strings; ++s)
+        {
+            bendTo[s] = str[s].bentDelay (bendRatio);
+            if (bendFresh) str[s].delay = bendTo[s];
+            bendStep[s] = (bendTo[s] - str[s].delay) / (float) n;
+        }
+        bendFresh = false;
         for (int i = 0; i < n; ++i)
         {
+            for (int s = 0; s < strings; ++s) str[s].delay += bendStep[s];
             float y = 0.0f;
             for (int s = 0; s < strings; ++s) y += str[s].process();
             float bsum = 0.0f;
@@ -195,6 +206,12 @@ void AlmVoice::render (float* L, float* R, int n, const tmk::PlayContext& ctx)
             L[i] += y * gl; R[i] += y * gr;
             peak = juce::jmax (peak, std::abs (y));
         }
+    }
+
+    if (inst == zither || inst == hackbrett)
+    {
+        const float r = ctx.bend == 0.0f ? 1.0f : std::pow (2.0f, ctx.bend / 12.0f);
+        for (auto& s : str) s.delay = s.bentDelay (r);           // Rundungsreste der Gleitbewegung entfernen
     }
 
     // Stimme frei, wenn lange genug still

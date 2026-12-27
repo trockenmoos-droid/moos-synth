@@ -41,6 +41,7 @@ namespace tmk
             juce::Random r (7);
             for (int i = 0; i < N; ++i) lfoPhase[i] = r.nextFloat();
             update (current);
+            snap = true;                 // die erste Einstellung nach dem Start gilt sofort
         }
 
         void reset()
@@ -58,6 +59,7 @@ namespace tmk
             {
                 auto& l = lines[i];
                 l.length = juce::jlimit (16.0f, (float) l.buf.size() - 40.0f, baseMs[i] * scale * 0.001f * (float) sr);
+                if (snap) l.now = l.length;
                 auto gainFor = [&] (float t) { return (float) std::pow (10.0, -3.0 * l.length / (juce::jmax (0.05f, t) * sr)); };
                 l.gMid  = s.freeze ? 1.0f : juce::jmin (0.99995f, gainFor (rt));
                 l.gLow  = s.freeze ? 1.0f : juce::jmin (0.99995f, gainFor (rt * s.bassRatio));
@@ -68,13 +70,16 @@ namespace tmk
             apGain = 0.75f * juce::jlimit (0.0f, 1.0f, s.diffusion);
             modSamples = s.modDepth * (s.freeze ? 3.0f : 14.0f) * (float) (sr / 48000.0);   // Freeze: kaum Modulation -> kaum Verlust
             modInc = s.modRate / (float) sr;
+            if (snap) widthNow = juce::jlimit (0.0f, 1.0f, s.width);
+            snap = false;
+            glide = 1.0f - std::exp (-1.0f / (0.08f * (float) sr));
         }
 
         // nur Hallanteil (wet); in und out dürfen nicht dieselben Puffer sein
         void process (const float* inL, const float* inR, float* outL, float* outR, int n) noexcept
         {
             const bool freeze = current.freeze;
-            const float w = juce::jlimit (0.0f, 1.0f, current.width);
+            const float wTarget = juce::jlimit (0.0f, 1.0f, current.width);
 
             for (int s = 0; s < n; ++s)
             {
@@ -88,7 +93,13 @@ namespace tmk
                     auto& l = lines[i];
                     lfoPhase[i] += modInc * (0.75f + 0.09f * (float) i);
                     if (lfoPhase[i] >= 1.0f) lfoPhase[i] -= 1.0f;
-                    const float d = l.length + modSamples * (1.0f + std::sin (lfoPhase[i] * juce::MathConstants<float>::twoPi));
+                    // Größe gleitet statt zu springen (sonst knackt es beim Drehen)
+                    if (l.now != l.length)
+                    {
+                        const float diff = l.length - l.now;
+                        l.now = std::abs (diff) < 0.01f ? l.length : l.now + juce::jlimit (-0.4f, 0.4f, diff * glide);
+                    }
+                    const float d = l.now + modSamples * (1.0f + std::sin (lfoPhase[i] * juce::MathConstants<float>::twoPi));
                     float v = l.read (d);
                     if (freeze) { y[(size_t) i] = v; continue; }
                     // 3-Band-Dämpfung
@@ -112,6 +123,9 @@ namespace tmk
                     lines[i].write (v - sum + ((i & 1) ? xr : xl) * 0.5f);
                 }
                 oL *= 0.35f; oR *= 0.35f;
+                if (widthNow != wTarget)
+                    widthNow = std::abs (wTarget - widthNow) < 1.0e-5f ? wTarget : widthNow + (wTarget - widthNow) * glide;
+                const float w = widthNow;
                 const float mid = 0.5f * (oL + oR), side = 0.5f * (oL - oR) * w;
                 outL[s] = mid + side;
                 outR[s] = mid - side;
@@ -123,7 +137,7 @@ namespace tmk
         {
             std::vector<float> buf;
             int w = 0;
-            float length = 1000.0f, gLow = 0.5f, gMid = 0.5f, gHigh = 0.5f, lpLow = 0.0f, lpHigh = 0.0f;
+            float length = 1000.0f, now = 1000.0f, gLow = 0.5f, gMid = 0.5f, gHigh = 0.5f, lpLow = 0.0f, lpHigh = 0.0f;
             float read (float delay) const noexcept
             {
                 const int size = (int) buf.size();
@@ -165,6 +179,8 @@ namespace tmk
         Allpass allpass[2][4];
         float lfoPhase[N] {};
         float aLow = 0.0f, aHigh = 0.0f, apGain = 0.5f, modSamples = 0.0f, modInc = 0.0f;
+        float widthNow = 1.0f, glide = 0.001f;
+        bool snap = true;
         Settings current;
     };
 }

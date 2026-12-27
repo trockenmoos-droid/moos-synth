@@ -116,7 +116,8 @@ private:
     AF signal{}, signalTakt{};
     // Signal
     void signalMidi (const juce::MidiBuffer& in, int n);
-    std::vector<int> heldKeys;
+    std::vector<int> heldKeys, directKeys;   // directKeys: ohne Signal direkt gespielte Tasten
+    int lastSigMode = 0;
     int sigStep = 0, sigNote = -1, sigOffLeft = 0;
     double untilSig = 0.0;
     juce::MidiBuffer sigBuf;

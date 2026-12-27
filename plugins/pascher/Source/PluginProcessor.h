@@ -48,6 +48,7 @@ private:
     Stomp stomps[6];
     void triggerStomp (int offset, float accent);
     long long lastBeat = -1;
+    bool wasPlaying = false;
 
     double sr = 48000.0;
     double freePpq = 0.0;

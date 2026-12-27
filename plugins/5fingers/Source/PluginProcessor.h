@@ -61,6 +61,7 @@ private:
     int w = 0;
     Finger fingerState[fingers::numFingers];
     juce::SmoothedValue<float> baseSm, mixSm;
+    juce::SmoothedValue<float> zeitSm[fingers::numFingers], pegelSm[fingers::numFingers], panSm[fingers::numFingers], kornSm[fingers::numFingers];
     float fbLp[2] {}, outLp[2] {}, holdAmt = 0.0f;
     juce::Random rng;
 

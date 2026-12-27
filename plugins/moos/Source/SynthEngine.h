@@ -45,6 +45,7 @@ public:
         for (auto& v : voices) { v.amp.setSampleRate (sr); v.flt.setSampleRate (sr); v.active = false; }
         noteStack.clear();
         sustainPedal = false;
+        snapLevels = true;
     }
 
     void allNotesOff()
@@ -92,7 +93,7 @@ private:
         double phases[2][maxUnison] {};
         float  driftCur[2][maxUnison] {}, driftTgt[2][maxUnison] {};
         float  cutDrift = 0.0f, cutDriftTgt = 0.0f;
-        float  lastPos[2] { 0.0f, 0.0f }, lastGain = 0.0f;
+        float  lastPos[2] { 0.0f, 0.0f }, lastLvl[2] { -1.0f, -1.0f }, lastGain = 0.0f;
         float  ic1L = 0, ic2L = 0, ic1R = 0, ic2R = 0;
         double grownSec = 0.0;      // Wachsen: wie lange die Note schon liegt
         tmk::Adsr amp, flt;
@@ -104,7 +105,8 @@ private:
     juce::uint64 ageCounter = 0;
     double sr = 44100.0;
     double lastPitch = 60.0;
-    bool sustainPedal = false, prevMono = false;
+    bool sustainPedal = false, prevMono = false, snapLevels = true;
+    float lvlNow[2] { 0.0f, 0.0f };     // geglättete Osc-Pegel
     float modWheel = 0.0f, channelAT = 0.0f, bend = 0.0f;
 
     double lfoPhase[2] { 0.0, 0.0 };
@@ -197,6 +199,7 @@ private:
             v.ic1L = v.ic2L = v.ic1R = v.ic2R = 0.0f;
             v.lastPos[0] = bp.posA; v.lastPos[1] = bp.posB;
             v.lastGain = 0.0f;
+            v.lastLvl[0] = v.lastLvl[1] = -1.0f;                // erster Abschnitt: Pegel sofort
             v.grownSec = 0.0;
             v.amp.reset(); v.flt.reset();
         }
@@ -295,6 +298,16 @@ private:
                 lfoVal[l] = lfoShapeValue (bp.lfoShape[l], lfoPhase[l], lfoSH[l]);
             }
 
+            // Osc-Pegel gleiten (~10 ms), damit Reglerfahrten nicht knacken
+            const float lvlTarget[2] = { bp.levelA, bp.levelB };
+            const float lvlCoef = 1.0f - std::exp (-(float) n / (0.01f * (float) sr));
+            for (int o = 0; o < 2; ++o)
+            {
+                const float diff = lvlTarget[o] - lvlNow[o];
+                lvlNow[o] = snapLevels || std::abs (diff) < 1.0e-5f ? lvlTarget[o] : lvlNow[o] + diff * lvlCoef;
+            }
+            snapLevels = false;
+
             for (auto& v : voices)
                 if (v.active)
                     renderVoice (v, bank, out, start + s0, n);
@@ -353,8 +366,9 @@ private:
         v.cutDrift += (v.cutDriftTgt - v.cutDrift) * driftSmooth;
 
         // --- Oszillatoren ---
-        const float lvl[2] = { juce::jlimit (0.0f, 1.0f, bp.levelA + d[dstLevelA]),
-                               juce::jlimit (0.0f, 1.0f, bp.levelB + d[dstLevelB]) };
+        const float lvl[2] = { juce::jlimit (0.0f, 1.0f, lvlNow[0] + d[dstLevelA]),
+                               juce::jlimit (0.0f, 1.0f, lvlNow[1] + d[dstLevelB]) };
+        for (int o = 0; o < 2; ++o) if (v.lastLvl[o] < 0.0f) v.lastLvl[o] = lvl[o];
         // Pitch-Modulation quadratisch skaliert: feines Vibrato bei kleinen Werten, ±12 HT bei ±1
         const double basePitch = v.pitch + bend * bp.bendRange + 12.0 * d[dstPitch] * std::abs (d[dstPitch]);
         const double oscPitch[2] = { basePitch + 12.0 * bp.octA,
@@ -414,7 +428,8 @@ private:
 
             for (int o = 0; o < 2; ++o)
             {
-                if (lvl[o] <= 0.0001f) continue;
+                if (lvl[o] <= 0.0001f && v.lastLvl[o] <= 0.0001f) continue;
+                const float lv = v.lastLvl[o] + (lvl[o] - v.lastLvl[o]) * frac;
                 const int   nf  = bank[o]->getNumFrames();
                 const float pos = v.lastPos[o] + (targetPos[o] - v.lastPos[o]) * frac;
                 const float fp  = pos * (float) (nf - 1);
@@ -432,7 +447,7 @@ private:
                     const float  fr  = (float) (idx - ii);
                     const float  a   = t0[ii] + fr * (t0[ii + 1] - t0[ii]);
                     const float  b   = t1[ii] + fr * (t1[ii + 1] - t1[ii]);
-                    const float  s   = (a + ff * (b - a)) * lvl[o];
+                    const float  s   = (a + ff * (b - a)) * lv;
                     sl += s * panL[u]; sr_ += s * panR[u];
                     ph += inc[o][u];
                     if (ph >= 1.0) ph -= 1.0;
@@ -447,6 +462,7 @@ private:
             if (R != nullptr) R[start + i] += outR * gain;
         }
 
+        v.lastLvl[0] = lvl[0]; v.lastLvl[1] = lvl[1];
         v.lastPos[0] = targetPos[0]; v.lastPos[1] = targetPos[1];
         v.lastGain = targetGain;
 

@@ -27,9 +27,23 @@ public:
                 if (current >= 0) out.addEvent (juce::MidiMessage::noteOff (1, current), 0);
                 // gehaltene Tasten wieder normal anspielen
                 for (auto& h : held) out.addEvent (juce::MidiMessage::noteOn (1, h.note, h.vel), 0);
+                const auto stillHeld = held;
                 reset();
+                held = stillHeld;
             }
-            for (const auto m : in) out.addEvent (m.getMessage(), m.samplePosition);
+            // auch bei ausgeschaltetem Arp mitzählen, welche Tasten liegen: beim Einschalten übernimmt er sie
+            for (const auto meta : in)
+            {
+                const auto m = meta.getMessage();
+                if (m.isNoteOn())
+                {
+                    release (m.getNoteNumber());
+                    held.push_back ({ m.getNoteNumber(), m.getFloatVelocity(), order++ });
+                }
+                else if (m.isNoteOff())                               release (m.getNoteNumber());
+                else if (m.isAllNotesOff() || m.isAllSoundOff())      held.clear();
+                out.addEvent (m, meta.samplePosition);
+            }
             return;
         }
 
@@ -82,7 +96,15 @@ public:
                         current = -1; offCountdown = -1; step = 0;
                     }
                 }
-                else out.addEvent (m, t);
+                else
+                {
+                    if (m.isAllNotesOff() || m.isAllSoundOff())       // Panik-Taste / DAW-Stopp: Arp hält an
+                    {
+                        held.clear();
+                        current = -1; offCountdown = -1; step = 0;
+                    }
+                    out.addEvent (m, t);
+                }
             }
 
             if (offCountdown >= 0 && --offCountdown < 0 && current >= 0)
@@ -120,6 +142,11 @@ private:
     int step = 0, current = -1, offCountdown = -1;
     bool wasOn = false;
     juce::Random rng;
+
+    void release (int note)
+    {
+        held.erase (std::remove_if (held.begin(), held.end(), [note] (const Held& h) { return h.note == note; }), held.end());
+    }
 
     std::pair<int, float> nextNote (const Settings& s)
     {

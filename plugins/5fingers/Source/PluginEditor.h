@@ -34,7 +34,7 @@ public:
         g.fillPath (cliff);
 
         const double now = juce::Time::getMillisecondCounterHiRes();
-        const float maxLen = r.getRight() - anchor.x - 70.0f;
+        const float maxLen = r.getRight() - anchor.x - 120.0f;      // rechts Platz für die Beschriftung des längsten Fingers
         for (int f = 0; f < fingers::numFingers; ++f)
         {
             const float z = v (fingers::id ("zeit", f));

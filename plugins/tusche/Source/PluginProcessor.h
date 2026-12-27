@@ -103,6 +103,8 @@ private:
 
     void noteOn (int note, float vel);
     void noteOff (int note);
+    void keyUp (int note);             // Taste losgelassen: mit Haltepedal erst später beenden
+    void pedalUp();
     int  freeVoice();
     void spawnGrain (int voiceIndex, const Source& src, double intervalSamples);
     struct ScoreNow { bool on = false; float dark = 1.0f, centre = 0.5f, rough = 0.0f; };
@@ -119,7 +121,9 @@ private:
     Voice voices[tusche::maxVoices];
     Grain grains[tusche::maxGrains];
     int keysHeld = 0, lastNote = 60;
-    std::vector<int> heldNotes;
+    std::vector<int> heldNotes, pedalNotes;     // pedalNotes: losgelassen, vom Haltepedal gehalten
+    bool pedal = false;
+    double bendTarget = 1.0, bendNow = 1.0;     // Pitchbend als Tempo-Faktor der Körner (±2 Halbtöne)
     double freeBeat = 0.0;
     long long lastStepIndex = -1;
     juce::ADSR::Parameters adsr;
@@ -129,7 +133,9 @@ private:
     juce::AudioBuffer<float> sendBuf;
     juce::SmoothedValue<float> outSm;
 
-    std::unique_ptr<Source> builtIn[4];
+    // Die eingebauten Klänge werden einmal berechnet und von allen Instanzen geteilt
+    struct BuiltIns { std::unique_ptr<Source> src[4]; BuiltIns(); };
+    juce::SharedResourcePointer<BuiltIns> builtIn;
     std::unique_ptr<Source> userOwner;
     std::atomic<const Source*> userSrc { nullptr };
     struct Retired { std::unique_ptr<Source> s; juce::uint32 at; };
