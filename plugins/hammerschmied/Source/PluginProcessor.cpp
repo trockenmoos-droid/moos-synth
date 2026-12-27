@@ -59,6 +59,8 @@ static const char* T (int track, const char* param)
     return keep.back().c_str();
 }
 
+#include "MorePresets.h"
+
 static std::vector<tmk::Preset> factoryPresets()
 {
     return {
@@ -86,7 +88,7 @@ static std::vector<tmk::Preset> factoryPresets()
 //==============================================================================
 HammerProcessor::HammerProcessor()
     : tmk::Processor (BusesProperties().withOutput ("Output", juce::AudioChannelSet::stereo(), true),
-                      createLayout(), "HAMMERSCHMIED", factoryPresets())
+                      createLayout(), "HAMMERSCHMIED", tmk::joinPresets (factoryPresets(), firstCategories, morePresets()))
 {
     auto get = [this] (const juce::String& i) { return apvts.getRawParameterValue (i); };
     frei = get ("frei"); swing = get ("swing"); chaos = get ("chaos"); mutation = get ("mutation"); hitze = get ("hitze"); volume = get ("volume");

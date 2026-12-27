@@ -25,6 +25,8 @@ static juce::AudioProcessorValueTreeState::ParameterLayout createLayout()
     return { p.begin(), p.end() };
 }
 
+#include "MorePresets.h"
+
 static std::vector<tmk::Preset> factoryPresets()
 {
     return {
@@ -46,7 +48,7 @@ static std::vector<tmk::Preset> factoryPresets()
 
 RoemerProcessor::RoemerProcessor()
     : tmk::Processor (BusesProperties().withOutput ("Output", juce::AudioChannelSet::stereo(), true),
-                      createLayout(), "ROEMER", factoryPresets())
+                      createLayout(), "ROEMER", tmk::joinPresets (factoryPresets(), firstCategories, morePresets()))
 {
     auto get = [this] (const char* i) { return apvts.getRawParameterValue (i); };
     hydraulis = get ("hydraulis"); wasserdruck = get ("wasserdruck"); blubbern = get ("blubbern"); luft = get ("luft"); reihen = get ("reihen");

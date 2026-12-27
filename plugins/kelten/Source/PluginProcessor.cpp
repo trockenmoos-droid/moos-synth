@@ -27,6 +27,8 @@ static juce::AudioProcessorValueTreeState::ParameterLayout createLayout()
     return { p.begin(), p.end() };
 }
 
+#include "MorePresets.h"
+
 static std::vector<tmk::Preset> factoryPresets()
 {
     return {
@@ -48,7 +50,7 @@ static std::vector<tmk::Preset> factoryPresets()
 
 KeltenProcessor::KeltenProcessor()
     : tmk::Processor (BusesProperties().withOutput ("Output", juce::AudioChannelSet::stereo(), true),
-                      createLayout(), "KELTEN", factoryPresets())
+                      createLayout(), "KELTEN", tmk::joinPresets (factoryPresets(), firstCategories, morePresets()))
 {
     auto get = [this] (const char* i) { return apvts.getRawParameterValue (i); };
     carnyx = get ("carnyx"); growl = get ("growl"); zunge = get ("zunge"); anblasen = get ("anblasen"); hell = get ("hell");

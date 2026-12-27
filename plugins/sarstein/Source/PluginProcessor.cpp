@@ -23,6 +23,8 @@ static juce::AudioProcessorValueTreeState::ParameterLayout createLayout()
     return { p.begin(), p.end() };
 }
 
+#include "MorePresets.h"
+
 static std::vector<tmk::Preset> factoryPresets()
 {
     return {
@@ -43,7 +45,7 @@ static std::vector<tmk::Preset> factoryPresets()
 SarsteinProcessor::SarsteinProcessor()
     : tmk::Processor (BusesProperties().withInput ("Input", juce::AudioChannelSet::stereo(), true)
                                        .withOutput ("Output", juce::AudioChannelSet::stereo(), true),
-                      createLayout(), "SARSTEIN", factoryPresets())
+                      createLayout(), "SARSTEIN", tmk::joinPresets (factoryPresets(), firstCategories, morePresets()))
 {
     auto get = [this] (const char* id) { return apvts.getRawParameterValue (id); };
     stein = get ("stein"); drive = get ("drive"); geroell = get ("geroell"); steinschlag = get ("steinschlag");

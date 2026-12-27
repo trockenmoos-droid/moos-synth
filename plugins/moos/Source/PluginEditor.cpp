@@ -577,9 +577,7 @@ void MoosEditor::refreshPresetList()
 {
     presetBox.clear (juce::dontSendNotification);
     presetBox.addSectionHeading ("Werkspresets");
-    const auto& f = MoosPresets::factory();
-    for (int i = 0; i < (int) f.size(); ++i)
-        presetBox.addItem (juce::String::fromUTF8 (f[(size_t) i].name), i + 1);
+    tmk::addPresetsByCategory (presetBox, MoosPresets::factory());
 
     userPresetFiles = MoosPresets::userPresets();
     if (! userPresetFiles.isEmpty())

@@ -178,6 +178,8 @@ static juce::AudioProcessorValueTreeState::ParameterLayout createLayout()
     return { p.begin(), p.end() };
 }
 
+#include "MorePresets.h"
+
 static std::vector<tmk::Preset> factoryPresets()
 {
     return {
@@ -203,7 +205,7 @@ static std::vector<tmk::Preset> factoryPresets()
 //==============================================================================
 WolfgangProcessor::WolfgangProcessor()
     : tmk::Processor (BusesProperties().withOutput ("Output", juce::AudioChannelSet::stereo(), true),
-                      createLayout(), "SANKT WOLFGANG", factoryPresets())
+                      createLayout(), "SANKT WOLFGANG", tmk::joinPresets (factoryPresets(), firstCategories, morePresets()))
 {
     auto get = [this] (const char* i) { return apvts.getRawParameterValue (i); };
     glocke = get ("glocke"); groesse = get ("groesse"); terz = get ("terz"); material = get ("material");

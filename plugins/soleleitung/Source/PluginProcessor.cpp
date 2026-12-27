@@ -27,6 +27,8 @@ static juce::AudioProcessorValueTreeState::ParameterLayout createLayout()
     return { p.begin(), p.end() };
 }
 
+#include "MorePresets.h"
+
 static std::vector<tmk::Preset> factoryPresets()
 {
     return {
@@ -54,7 +56,7 @@ static std::vector<tmk::Preset> factoryPresets()
 SoleleitungProcessor::SoleleitungProcessor()
     : tmk::Processor (BusesProperties().withInput ("Input", juce::AudioChannelSet::stereo(), true)
                                        .withOutput ("Output", juce::AudioChannelSet::stereo(), true),
-                      createLayout(), "SOLELEITUNG", factoryPresets())
+                      createLayout(), "SOLELEITUNG", tmk::joinPresets (factoryPresets(), firstCategories, morePresets()))
 {
     auto get = [this] (const char* id) { return apvts.getRawParameterValue (id); };
     sync = get ("sync"); division = get ("division"); timeMs = get ("time"); feedback = get ("feedback");

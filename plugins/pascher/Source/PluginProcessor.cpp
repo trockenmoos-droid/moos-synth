@@ -60,6 +60,8 @@ static juce::AudioProcessorValueTreeState::ParameterLayout createLayout()
     return { p.begin(), p.end() };
 }
 
+#include "MorePresets.h"
+
 static std::vector<tmk::Preset> factoryPresets()
 {
     const char* allOn = "xxxxxxxxxxxxxxxx";
@@ -83,7 +85,7 @@ static std::vector<tmk::Preset> factoryPresets()
 PascherProcessor::PascherProcessor()
     : tmk::Processor (BusesProperties().withInput ("Input", juce::AudioChannelSet::stereo(), true)
                                        .withOutput ("Output", juce::AudioChannelSet::stereo(), true),
-                      createLayout(), "GOISERER PASCHER", factoryPresets())
+                      createLayout(), "GOISERER PASCHER", tmk::joinPresets (factoryPresets(), firstCategories, morePresets()))
 {
     auto get = [this] (const juce::String& i) { return apvts.getRawParameterValue (i); };
     rate = get ("rate"); laenge = get ("laenge"); swing = get ("swing"); schmuggel = get ("schmuggel"); tiefe = get ("tiefe");

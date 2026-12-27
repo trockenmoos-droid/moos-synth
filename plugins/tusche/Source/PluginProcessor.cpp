@@ -68,6 +68,10 @@ namespace
         for (auto& r : recipes)
         {
             tmk::Preset p { r.name, r.global };
+            // Kategorie steht im Namen vor dem Punkt ("Lavierung \xc2\xb7 ...")
+            const auto full = juce::String::fromUTF8 (r.name);
+            const auto dot = juce::String::fromUTF8 (" \xc2\xb7 ");
+            p.category = keepId (full.contains (dot) ? full.upToFirstOccurrenceOf (dot, false, false) : juce::String ("Grund"));
             if (r.chop)
             {
                 juce::Random rnd (4711);
@@ -137,6 +141,7 @@ namespace
                 { "decay", 260.0f }, { "sustain", 0.45f }, { "release", 150.0f } },
               [] (int c, juce::Random& r, float* v) { v[0] = r.nextFloat(); v[1] = 70.0f; v[2] = 0.72f; v[3] = 0.1f; v[4] = 0.2f;
                                                       v[5] = (float) ((c % 8 == 4) ? 7 : (c % 8 == 6 ? 12 : 0)); } },
+#include "MorePresets.inc"
         });
     }
 }

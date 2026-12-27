@@ -37,6 +37,8 @@ static juce::AudioProcessorValueTreeState::ParameterLayout createLayout()
     return { p.begin(), p.end() };
 }
 
+#include "MorePresets.h"
+
 static std::vector<tmk::Preset> factoryPresets()
 {
     return {
@@ -66,7 +68,7 @@ static std::vector<tmk::Preset> factoryPresets()
 SalzProcessor::SalzProcessor()
     : tmk::Processor (BusesProperties().withInput ("Input", juce::AudioChannelSet::stereo(), true)
                                        .withOutput ("Output", juce::AudioChannelSet::stereo(), true),
-                      createLayout(), "SALZGRANULAT", factoryPresets())
+                      createLayout(), "SALZGRANULAT", tmk::joinPresets (factoryPresets(), firstCategories, morePresets()))
 {
     auto get = [this] (const char* i) { return apvts.getRawParameterValue (i); };
     korn = get ("korn"); dichte = get ("dichte"); tiefe = get ("tiefe"); streuung = get ("streuung"); rueckwaerts = get ("rueckwaerts");

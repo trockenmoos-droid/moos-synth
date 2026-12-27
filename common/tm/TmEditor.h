@@ -446,8 +446,7 @@ namespace tmk
         {
             presetBox.clear (juce::dontSendNotification);
             presetBox.addSectionHeading ("Werkspresets");
-            const auto& f = proc.getFactoryPresets();
-            for (int i = 0; i < (int) f.size(); ++i) presetBox.addItem (u8 (f[(size_t) i].name), i + 1);
+            addPresetsByCategory (presetBox, proc.getFactoryPresets());
             userFiles = proc.userPresets();
             if (! userFiles.isEmpty())
             {

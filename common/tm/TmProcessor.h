@@ -2,6 +2,7 @@
 
 #include <juce_audio_processors/juce_audio_processors.h>
 #include "TmTextures.h"
+#include "TmPresetMenu.h"
 
 namespace tmk
 {
@@ -10,6 +11,7 @@ namespace tmk
     {
         const char* name;
         std::vector<std::pair<const char*, float>> values;
+        const char* category = "";
     };
 
     // Gemeinsame Basis: Parameter, Werks- und eigene Presets, Zustand speichern/laden

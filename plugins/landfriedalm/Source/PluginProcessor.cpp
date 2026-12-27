@@ -243,6 +243,8 @@ static juce::AudioProcessorValueTreeState::ParameterLayout createLayout()
     return { p.begin(), p.end() };
 }
 
+#include "MorePresets.h"
+
 static std::vector<tmk::Preset> factoryPresets()
 {
     return {
@@ -266,7 +268,7 @@ static std::vector<tmk::Preset> factoryPresets()
 
 AlmProcessor::AlmProcessor()
     : tmk::Processor (BusesProperties().withOutput ("Output", juce::AudioChannelSet::stereo(), true),
-                      createLayout(), "LANDFRIEDALM", factoryPresets())
+                      createLayout(), "LANDFRIEDALM", tmk::joinPresets (factoryPresets(), firstCategories, morePresets()))
 {
     auto get = [this] (const char* i) { return apvts.getRawParameterValue (i); };
     instrument = get ("instrument"); hell = get ("hell"); abklingen = get ("abklingen"); koerper = get ("koerper");

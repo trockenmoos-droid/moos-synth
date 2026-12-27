@@ -1,6 +1,7 @@
 #pragma once
 
 #include <juce_audio_processors/juce_audio_processors.h>
+#include <tm/TmPresetMenu.h>
 
 // Werkspresets: jeweils nur die Abweichungen von den Standardwerten.
 // Werte in "echten" Einheiten (Hz, s, dB, Index bei Auswahllisten).
@@ -10,11 +11,18 @@ namespace MoosPresets
     {
         const char* name;
         std::vector<std::pair<const char*, float>> values;
+        const char* category = "";
     };
+}
+
+#include "MorePresets.h"
+
+namespace MoosPresets
+{
 
     inline const std::vector<Preset>& factory()
     {
-        static const std::vector<Preset> list = {
+        static const std::vector<Preset> list = tmk::joinPresets<Preset> ({
             { "Init Moos", {} },
 
             { "Nebelwand", {
@@ -104,7 +112,7 @@ namespace MoosPresets
                 { "aA", 2.5f }, { "aS", 0.9f }, { "aR", 5.0f },
                 { "wachsen", 0.9f }, { "wachsZeit", 14.0f },
                 { "chorusMix", 0.4f }, { "reverbMix", 0.5f }, { "shimmer", 0.15f } } },
-        };
+        }, firstCategories, morePresets());
         return list;
     }
 
